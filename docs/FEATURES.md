@@ -165,6 +165,14 @@ as the server; with plain Navidrome they just don't appear.
 - Import a playlist from another app (Library › Playlists › + › Import from another app): a CSV export
   (Exportify, TuneMyMusic, Soundiiz…), Spotify's "Download your data" JSON, an M3U or a text file of "Artist -
   Title" lines. Each song is looked for on your server; ones you don't have can be got, then the playlist is made.
+- Import a playlist or album by its link (the same screen, "From a link"; needs Conductor 1.10): paste a link from
+  Spotify, Apple Music, Deezer or TIDAL and Look shows what was found before anything changes. "Get the songs I
+  don't have" and "Keep it up to date" are switches. Linked playlists are listed with Update now, and a linked
+  playlist's menu has "Linked playlist…" (keep up to date, update, open the original, unlink).
+- A library of your own (needs Conductor 1.11): on a server several people sign in to, an account can have its
+  own library. What isn't yours is marked, a song row's + or "Add to my library" adds it, "Remove from my library"
+  takes it out again (the file stays on the server), and search lists your songs first. Settings › My library says
+  which kind you have and switches it; Settings › People (admins) adds people and sets their kind of library.
 - Don't suggest this song / Don't suggest <artist> (a song's menu): left out of autoplay, smart shuffle, radio,
   instant mixes and the weekly mixes, still played when you pick them; undo in Settings › Not suggested. Synced.
 - Remove from library… (a song's menu; admins, needs Conductor 1.7): deletes the song from your server for good, with every other copy of it in any library. It first shows each file that goes and asks you to tick "I understand" before Remove permanently works. It leaves every playlist and queue, every device drops its download, and it isn't downloaded again.
