@@ -18,7 +18,11 @@ as the server; with plain Navidrome they just don't appear.
 - Artist pages like Spotify's: fans, their top 10 (yours or ⬇), the whole discography (albums, singles & EPs,
   compilations; ⬇ for what you don't have), a bio (your server's, else Wikipedia), similar and sound-alike artists.
 - Album, playlist and genre pages; share links (song.link) that open in any music app.
-- Search across the server; recent searches remember the songs, albums and artists you opened.
+- Search that forgives: a misspelt word, a missing accent or a word too many still find it, the best matches
+  first, on any server and offline. Narrow it down with `artist:` `album:` `title:` `genre:` `year:` (`year:80s`).
+  Playlists and genres are found by name. Recent searches remember the songs, albums and artists you opened.
+- Search by lyrics: type a line you remember, and the songs that have the words are listed with the line
+  (Conductor 1.9; offline, in the lyrics kept with your downloads). `lyrics: some words` searches only lyrics.
 - Concerts near you (a row on Home, and Concerts): shows of the artists you play most and follow, near the town
   you set under Following › Shows, checked once a week by your server (Ticketmaster with your key there, else
   MusicBrainz). Tickets, Add to calendar, and a notification when a new one is announced.
