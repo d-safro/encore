@@ -89,7 +89,7 @@ as the server; with plain Navidrome they just don't appear.
 - Translate lyrics (a chip over the words): a muted second line under each line, in your phone's language or
   the one in Settings; Romanize for Japanese, Korean, Chinese, Cyrillic and other alphabets. Done by your server's
   own AI (Conductor with Ollama, only while its AI is on), cached per song: nothing leaves home.
-- Audiobooks (sign in to Audiobookshelf under Settings › Audiobooks; an Audiobooks tab appears): Continue
+- Audiobooks (sign in to Audiobookshelf under Settings › Audiobooks, then open "Your audiobooks" there): Continue
   listening, every book, chapters; played by Encore's own player (speed, sleep timer, lock screen) with your place
   kept on Audiobookshelf, so its apps carry on from there. "Download for offline" keeps a book on the device
   (it plays from there, also with no connection).
