@@ -53,6 +53,10 @@ as the server; with plain Navidrome they just don't appear.
   apps and Discord-status tools is right.
 - Gapless queue: play now / next / last, drag to reorder, swipe to remove, save as playlist; restored after a
   restart and kept on the server (continue in another app or device).
+- Next in queue, like Spotify's: songs you add yourself (Add to queue) wait right after the playing song, ahead
+  of the rest of the album or playlist, each after the ones you added before it (Play next puts one at their
+  top). The queue shows them under "Next in queue" (with Clear, for just them), then "Next from" the album or
+  playlist. They stay next when you shuffle, pick a song further down, or start another album or playlist.
 - Shuffle, repeat, speed and pitch, skip silence, sleep timer (minutes or end of song).
 - Skip back / forward by seconds (Settings › Playback: 5, 10, 15, 30 or 60 s; 15 back and 30 forward at
   first, kept the same on all your devices). Buttons between the times under the seek bar, in the desktop's
