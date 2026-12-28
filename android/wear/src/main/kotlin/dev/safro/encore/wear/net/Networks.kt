@@ -40,8 +40,11 @@ class Networks(context: Context) {
         runCatching { cm.registerDefaultNetworkCallback(defaultCallback) }
     }
 
+    /** The network new connections go over. */
+    val current: Network? get() = fast ?: cm.activeNetwork
+
     fun kind(): NetKind {
-        val n = fast ?: cm.activeNetwork ?: return NetKind.NONE
+        val n = current ?: return NetKind.NONE
         val caps = cm.getNetworkCapabilities(n) ?: return NetKind.NONE
         return when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetKind.WIFI

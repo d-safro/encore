@@ -75,8 +75,13 @@ class DownloadService : Service() {
         private const val CHANNEL = "dev.safro.encore.downloads"
         private var last = -1
 
+        /** Songs are downloading, also when Android didn't allow this service just then. */
+        var downloading = false
+            private set
+
         /** [count] songs still to download; 0 stops the service. */
         fun update(context: Context, count: Int) {
+            downloading = count > 0
             if (count == last) return
             val wasRunning = last > 0
             last = count

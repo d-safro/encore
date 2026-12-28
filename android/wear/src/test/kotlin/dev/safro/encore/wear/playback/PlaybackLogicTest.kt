@@ -94,18 +94,51 @@ class SongResolverTest {
 
     @Test fun downloadedSongsPlayFromTheWatch() = runTest {
         kept["s-1"] = File("/data/music/s-1.flac")
-        assertEquals("file:///data/music/s-1.flac", r.resolve("s-1"))
+        assertEquals("file:///data/music/s-1.flac", r.Play().resolve("s-1"))
         assertTrue(asked.isEmpty())
         assertTrue(r.isDownloaded("s-1"))
     }
 
     @Test fun qualityFollowsTheNetwork() = runTest {
-        r.resolve("s-2")
+        r.Play().resolve("s-2")
         net = NetKind.CELLULAR
-        r.resolve("s-2")
+        r.Play().resolve("s-2")
         net = NetKind.PHONE
-        r.resolve("s-2")
+        r.Play().resolve("s-2")
         assertEquals(listOf(Triple("s-2", "raw", 0), Triple("s-2", "opus", 96), Triple("s-2", "opus", 96)), asked)
+    }
+
+    // the player asks for the rest of a song from where it was: another file would end or garble it
+    @Test fun aSongKeepsItsQualityWhenTheNetworkChanges() = runTest {
+        for ((first, format) in listOf(NetKind.WIFI to ("raw" to 0), NetKind.CELLULAR to ("opus" to 96))) {
+            asked.clear()
+            net = first
+            val play = r.Play()
+            play.resolve("s-3")
+            for (n in NetKind.entries) {
+                net = n
+                play.resolve("s-3")
+            }
+            assertEquals(setOf(Triple("s-3", format.first, format.second)), asked.toSet())
+        }
+        // the next song starts on LTE: smaller again
+        net = NetKind.WIFI
+        r.Play().resolve("s-3")
+        net = NetKind.CELLULAR
+        asked.clear()
+        r.Play().resolve("s-4")
+        assertEquals(listOf(Triple("s-4", "opus", 96)), asked)
+    }
+
+    @Test fun aSongKeepsItsFileWhenItsDownloadFinishesOrGoes() = runTest {
+        val streamed = r.Play()
+        val address = streamed.resolve("s-4")
+        kept["s-4"] = File("/data/music/s-4.opus")
+        assertEquals(address, streamed.resolve("s-4"))
+        val copy = r.Play()
+        assertEquals("file:///data/music/s-4.opus", copy.resolve("s-4"))
+        kept.clear()
+        assertEquals("file:///data/music/s-4.opus", copy.resolve("s-4"))
     }
 }
 

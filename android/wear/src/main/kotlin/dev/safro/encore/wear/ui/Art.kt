@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import dev.safro.encore.wear.subsonic.SubsonicClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import okhttp3.Call
 import okhttp3.Request
 import java.io.File
 
 /** Album covers for the screens: from memory, else the watch's cache, else the server. */
-class ArtLoader(context: Context, private val client: SubsonicClient, private val http: OkHttpClient) {
+class ArtLoader(context: Context, private val client: SubsonicClient, private val http: Call.Factory) {
     private val memory = LruCache<String, ImageBitmap>(40)
     private val dir = File(context.cacheDir, "art")
 

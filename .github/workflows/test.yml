@@ -14,3 +14,19 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+  android:
+    # The phone and watch apps, built as a release is (R8 and its keep rules), and the watch's own tests. There's no
+    # signing key here: these APKs are only a check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --release --target-platform android-arm64
+      - run: ./gradlew :wearlink:test :wear:testDebugUnitTest :wear:assembleRelease
+        working-directory: android

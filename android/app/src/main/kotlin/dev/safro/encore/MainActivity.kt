@@ -43,6 +43,10 @@ class MainActivity : AudioServiceActivity() {
     private fun openedUri(i: Intent?): String? =
         if (i?.action == Intent.ACTION_VIEW && i.type?.startsWith("audio/") != false) i?.data?.toString() else null
 
+    /** Encore has no links into its pages: without this, Flutter takes the opened file's address for one. (Here and
+     *  not in the manifest, where each launcher icon, an activity-alias, would need it too.) */
+    override fun shouldHandleDeeplinking() = false
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openedUri(intent)?.let { filesChannel?.invokeMethod("open", listOf(it)) }

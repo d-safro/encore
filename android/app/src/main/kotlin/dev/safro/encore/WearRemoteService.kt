@@ -152,8 +152,8 @@ class PhoneRemote private constructor(private val context: Context) : RemoteTarg
             speed = speed,
             playing = playing,
             buffering = p?.state == PlaybackStateCompat.STATE_BUFFERING || p?.state == PlaybackStateCompat.STATE_CONNECTING,
-            // Encore's heart button says "Unfavourite" while the song is hearted (playback/handler.dart)
-            starred = p?.customActions?.firstOrNull { it.action == "toggleStar" }?.name?.toString() == "Unfavourite",
+            // Encore's heart button shows a full heart while the song is liked (playback/handler.dart); its words change
+            starred = p?.customActions?.firstOrNull { it.action == "toggleStar" }?.icon == R.drawable.ic_heart_filled,
             volume = info?.currentVolume ?: 0,
             maxVolume = info?.maxVolume ?: 15,
             queueIndex = queue.indexOfFirst { it.queueId == p?.activeQueueItemId },

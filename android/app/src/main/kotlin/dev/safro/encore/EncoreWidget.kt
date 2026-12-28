@@ -14,6 +14,12 @@ import java.io.File
 
 /** Home-screen widget: cover, song, artist, previous / play-pause / next. Data comes from the app (home_widget). */
 class EncoreWidget : HomeWidgetProvider() {
+    /** The app tells the widget of every play and pause (widget_sync.dart), whether one is placed or not. */
+    override fun onReceive(context: Context, intent: Intent) {
+        PausedSleep.playerChanged()
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
         for (id in appWidgetIds) {
             val v = RemoteViews(context.packageName, R.layout.encore_widget)
