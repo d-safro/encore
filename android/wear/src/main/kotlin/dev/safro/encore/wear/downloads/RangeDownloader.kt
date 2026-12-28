@@ -1,7 +1,7 @@
 package dev.safro.encore.wear.downloads
 
+import okhttp3.Call
 import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
@@ -19,7 +19,7 @@ class PermanentDownloadException(message: String) : IOException(message)
  * doesn't start where the part ends (a changed file) starts over too. Only a complete file is renamed into
  * place, so a file that exists is whole.
  */
-class RangeDownloader(private val http: OkHttpClient) {
+class RangeDownloader(private val http: Call.Factory) {
     /**
      * [room]: may this many more bytes be written? (the storage cap). [progress]: bytes so far, and the total
      * (-1 if the server doesn't say; transcodes often don't). [stopped]: give up now, keeping the part.

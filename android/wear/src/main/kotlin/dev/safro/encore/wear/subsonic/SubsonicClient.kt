@@ -6,9 +6,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -69,7 +69,7 @@ object SubsonicUrls {
 class SubsonicClient(
     private val account: () -> Account?,
     private val base: suspend () -> String,
-    private val http: OkHttpClient,
+    private val http: Call.Factory,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
