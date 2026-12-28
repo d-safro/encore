@@ -14,13 +14,15 @@ import com.ryanheise.audioservice.AudioService
  * as music starts.
  *
  * Not at once: the player also pauses by itself and carries on, for two minutes at most (a song you don't have that
- * the server is still getting).
+ * the server is still getting). And not while songs download: Android keeps the app running for those, but not the
+ * processor.
  */
 internal object PausedSleep {
     private const val AFTER_MS = 5 * 60_000L
     private val main = Handler(Looper.getMainLooper())
 
     private val letSleep = Runnable {
+        if (DownloadService.downloading) return@Runnable playerChanged() // later, then
         try {
             val service = field("instance").get(null) as AudioService?
             if (service != null && !service.isPlaying) {

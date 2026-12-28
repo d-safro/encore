@@ -60,4 +60,10 @@ void main() {
     expect(kotlin('EncoreWidget'), contains('PausedSleep.playerChanged()'));
     expect(package('encore_core', 'lib/playback/widget_sync.dart'), contains("'dev.safro.encore.EncoreWidget'"));
   });
+
+  // Until the phone sleeps, downloads go on after a pause: a playlist downloaded overnight must not crawl.
+  test('paused music keeps the phone awake for as long as songs download', () {
+    expect(kotlin('PausedSleep'), matches(RegExp(r'Runnable \{\s*if \(DownloadService\.downloading\) return@Runnable playerChanged\(\)')));
+    expect(kotlin('DownloadService'), matches(RegExp(r'downloading = count > 0\s*if \(count == last\) return')));
+  });
 }
