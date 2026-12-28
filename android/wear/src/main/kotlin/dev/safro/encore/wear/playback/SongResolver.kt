@@ -18,11 +18,23 @@ class SongResolver(
     fun quality(net: NetKind, s: Settings = settings()): Pair<String, Int> =
         if (net == NetKind.WIFI) s.wifiFormat to s.wifiBitrate else s.mobileFormat to s.mobileBitrate
 
-    /** A file path ("file://…") or the stream's URL. */
-    suspend fun resolve(songId: String): String {
-        downloaded(songId)?.let { return "file://" + it.absolutePath }
-        val (format, bitrate) = quality(network())
-        return streamUrl(songId, format, bitrate)
+    /**
+     * A song playing once. The player opens it again to carry on after a dropped connection (and when you seek),
+     * asking for the rest from where it was: only the same file has that. So what the first opening picked, the
+     * copy on the watch or the stream's quality, stays for as long as the song plays, also when the watch is on
+     * another network by then or has finished downloading it. The next song picks for itself.
+     */
+    inner class Play {
+        private var copy: File? = null
+        private var picked: Pair<String, Int>? = null
+
+        /** A file path ("file://…") or the stream's URL. */
+        suspend fun resolve(songId: String): String {
+            if (picked == null && copy == null) copy = downloaded(songId)
+            copy?.let { return "file://" + it.absolutePath }
+            val (format, bitrate) = picked ?: quality(network()).also { picked = it }
+            return streamUrl(songId, format, bitrate)
+        }
     }
 
     fun isDownloaded(songId: String) = downloaded(songId) != null

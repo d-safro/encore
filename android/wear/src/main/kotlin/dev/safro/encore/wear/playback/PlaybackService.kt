@@ -10,6 +10,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -52,11 +53,15 @@ class PlaybackService : MediaSessionService() {
             network = graph.networks::kind,
             settings = { graph.settings.current },
         )
-        val http = OkHttpDataSource.Factory(graph.http)
-        val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
-            val id = SongItems.songId(spec.uri) ?: return@Factory spec
-            // runs on the player's loading thread, never the main one
-            spec.withUri(Uri.parse(runBlocking { resolver.resolve(id) }))
+        val files = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(graph.http))
+        // the player makes one of these each time a song plays, and opens it again for retries and seeks
+        val sources = DataSource.Factory {
+            val play = resolver.Play()
+            ResolvingDataSource(files.createDataSource()) { spec ->
+                val id = SongItems.songId(spec.uri) ?: return@ResolvingDataSource spec
+                // runs on the player's loading thread, never the main one
+                spec.withUri(Uri.parse(runBlocking { play.resolve(id) }))
+            }
         }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
