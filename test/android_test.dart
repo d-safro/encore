@@ -38,4 +38,26 @@ void main() {
       matches(RegExp("androidIcon: starred \\? 'drawable/$icon' : 'drawable/(?!$icon')")),
     );
   });
+
+  // audio_service keeps the phone's processor awake for as long as music is paused; PausedSleep gives that back,
+  // through two fields of the plugin's player service that only its source promises.
+  test('paused music lets the phone sleep: the parts of audio_service it goes through are there', () {
+    final service = package('audio_service', 'android/src/main/java/com/ryanheise/audioservice/AudioService.java');
+    expect(service, contains('static AudioService instance;'));
+    expect(service, contains('private PowerManager.WakeLock wakeLock;'));
+    expect(service, contains('public boolean isPlaying()'));
+    // playing again takes the lock again, if it isn't held
+    expect(service, matches(RegExp(r'void enterPlayingState\(\) \{[^}]*acquireWakeLock\(\);')));
+    expect(service, matches(RegExp(r'void acquireWakeLock\(\) \{\s*if \(!wakeLock\.isHeld\(\)\)\s*wakeLock\.acquire\(\);')));
+    // by name, so the release build must keep the names
+    final kept = File('android/app/proguard-rules.pro').readAsStringSync();
+    expect(kept, contains('class com.ryanheise.audioservice.AudioService {'));
+    for (final f in ['instance', 'wakeLock']) {
+      expect(kotlin('PausedSleep'), contains('field("$f")'));
+      expect(kept, matches(RegExp(' $f;')));
+    }
+    // it's told by the home-screen widget, which hears of every play and pause (also with no widget placed)
+    expect(kotlin('EncoreWidget'), contains('PausedSleep.playerChanged()'));
+    expect(package('encore_core', 'lib/playback/widget_sync.dart'), contains("'dev.safro.encore.EncoreWidget'"));
+  });
 }
