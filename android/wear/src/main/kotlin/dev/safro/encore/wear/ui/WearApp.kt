@@ -243,9 +243,12 @@ private fun WatchPlayerRoute(graph: Graph, player: PlayerConnection, volume: Vol
     val st by player.state.collectAsState()
     val hearts by graph.hearts.hearts.collectAsState()
     val vol by volume.level.collectAsState()
-    DisposableEffect(Unit) {
-        player.tick(true)
-        volume.refresh()
+    // only while this screen is in sight, as the remote's
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = lifecycle.isAtLeast(Lifecycle.State.STARTED) && !LocalAmbient.current
+    DisposableEffect(active) {
+        player.tick(active)
+        if (active) volume.refresh()
         onDispose { player.tick(false) }
     }
     val s = st.song
