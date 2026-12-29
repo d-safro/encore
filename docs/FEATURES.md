@@ -96,7 +96,7 @@ as the server; with plain Navidrome they just don't appear.
 - Audiobooks (sign in to Audiobookshelf under Settings › Audiobooks, then open "Your audiobooks" there): Continue
   listening, every book, chapters; played by Encore's own player (speed, sleep timer, lock screen) with your place
   kept on Audiobookshelf, so its apps carry on from there. "Download for offline" keeps a book on the device
-  (it plays from there, also with no connection).
+  (it plays from there, also with no connection), downloaded on Wi-Fi only when songs are.
 - Internet radio: find stations in the Radio Browser directory or paste an address; shows the song playing.
 - Full-screen player coloured from the album art; swipe the cover to skip, double-tap to heart.
 
@@ -136,10 +136,12 @@ as the server; with plain Navidrome they just don't appear.
   smaller as Opus on your server, or Lossless (the original files). Changing it offers to shrink songs already
   downloaded; each keeps playing from the phone until its smaller copy has arrived. Wi-Fi only option;
   downloaded copies play first and work offline.
-- No duplicates: the same recording that's in your library twice is stored once.
+- No duplicates: the same recording that's in your library twice is stored once. Songs that only share a name (an
+  Intro on every album) each have their own.
 - Downloads never start over: a song that stops part-way (no signal, the app closed, the phone restarted)
   carries on from the byte it reached once the app is open and the server can be reached, and nothing you
-  asked for is forgotten. Downloads keep going in the background, with a quiet "Downloading" notification.
+  asked for is forgotten. Downloads keep going in the background, also when you swipe Encore away, with a quiet
+  "Downloading" notification.
 - Over a USB cable: plug the phone (USB debugging on) into the computer that runs your server and run
   `tools/encore-usb.sh` there. Everything (browsing, playing, downloads) then goes through the cable, without
   Wi-Fi, internet or a VPN; Settings › Downloads › Copy all fetches the whole library. Unplug any time: it
