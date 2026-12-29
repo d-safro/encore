@@ -24,7 +24,7 @@ internal object PausedSleep {
     private val letSleep = Runnable {
         if (DownloadService.downloading) return@Runnable playerChanged() // later, then
         try {
-            val service = field("instance").get(null) as AudioService?
+            val service = service()
             if (service != null && !service.isPlaying) {
                 val lock = field("wakeLock").get(service) as PowerManager.WakeLock
                 if (lock.isHeld) lock.release()
@@ -35,11 +35,21 @@ internal object PausedSleep {
     }
 
     // (audio_service has no way to ask for this; the names are kept in proguard-rules.pro)
+    private fun service() = field("instance").get(null) as AudioService?
+
     private fun field(name: String) = AudioService::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     /** Music started or was paused (main thread, as the service itself). */
     fun playerChanged() {
         main.removeCallbacks(letSleep)
         main.postDelayed(letSleep, AFTER_MS)
+    }
+
+    /** Encore is set to play, also while it's still loading the song (its media session says only that it loads, then). */
+    fun setToPlay(): Boolean = try {
+        service()?.isPlaying == true
+    } catch (e: Exception) {
+        Log.w("Encore", "Could not tell if the player is set to play: $e")
+        false
     }
 }

@@ -2,17 +2,22 @@ package dev.safro.encore
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRouter
 import android.media.MediaRouter2
 import android.os.Build
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
+import com.ryanheise.audioservice.AudioServicePlugin
 import java.io.File
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 
 /** The player screen's sound panel: system media volume, where the sound plays, Android's output switcher. */
@@ -25,6 +30,18 @@ class MainActivity : AudioServiceActivity() {
     private var audioAnswer: MethodChannel.Result? = null
     private var filesChannel: MethodChannel? = null
     private var pendingOpen: String? = null
+    private var engineRan = false   // Encore was running before this window opened
+    private var restored = false   // the window comes back, with the intent it once had
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        restored = savedInstanceState != null
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        engineRan = FlutterEngineCache.getInstance().contains(AudioServicePlugin.getFlutterEngineId())
+        return super.provideFlutterEngine(context)
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -174,8 +191,9 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // App updates and links: which APK fits this phone, permission to install, the installer, a browser.
-        // files opened with Encore: the one it was started with, and later ones (onNewIntent)
-        pendingOpen = openedUri(intent)
+        // files opened with Encore: the one it was started with, and later ones (onNewIntent). Not again when the
+        // window comes back (from Recents, say): it still has the intent it was first opened with
+        val opened = if (restored || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null else openedUri(intent)
         filesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "encore/files").apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "initial") {
@@ -184,6 +202,9 @@ class MainActivity : AudioServiceActivity() {
                 } else result.notImplemented()
             }
         }
+        // Dart asks for the first file only once, as it starts: in a new window on a running Encore (the music
+        // plays with its window closed), it's told instead
+        if (engineRan) opened?.let { filesChannel?.invokeMethod("open", listOf(it)) } else pendingOpen = opened
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "encore/system").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -252,6 +273,11 @@ class MainActivity : AudioServiceActivity() {
                     "downloading" -> {   // songs still to download (0: done): keeps the app running meanwhile
                         DownloadService.update(applicationContext, call.argument<Int>("count") ?: 0)
                         result.success(true)
+                    }
+                    "usbDebugging" -> {   // plugged in with USB debugging on: only then can encore-usb be at the other end
+                        val debugging = Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) != 0
+                        val battery = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        result.success(debugging && (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0)
                     }
                     "canInstall" -> result.success(Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())
                     "allowInstalls" -> {
@@ -414,9 +440,16 @@ class MainActivity : AudioServiceActivity() {
 
     private fun showOutputSwitcher(): Boolean {
         if (Build.VERSION.SDK_INT >= 34 && MediaRouter2.getInstance(this).showSystemOutputSwitcher()) return true
-        return try {    // older Android: System UI's media output dialog
-            sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
-                .setPackage("com.android.systemui").putExtra("package_name", packageName))
+        return try {
+            if (Build.VERSION.SDK_INT >= 31) {   // Android 12 and 13: System UI's media output dialog
+                sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
+                    .setPackage("com.android.systemui").putExtra("package_name", packageName))
+            } else {   // Android 11: a panel of Settings. Android 10 keeps it to itself, older ones have none: this throws
+                startActivity(Intent("com.android.settings.panel.action.MEDIA_OUTPUT")
+                    .setPackage("com.android.settings")
+                    .putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             true
         } catch (e: Exception) {
             startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

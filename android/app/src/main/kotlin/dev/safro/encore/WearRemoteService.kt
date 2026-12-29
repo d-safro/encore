@@ -130,9 +130,10 @@ class PhoneRemote private constructor(private val context: Context) : RemoteTarg
         val p = c.playbackState
         val now = SystemClock.elapsedRealtime()
         val speed = p?.playbackSpeed?.takeIf { it > 0f } ?: 1f
-        val playing = p?.state == PlaybackStateCompat.STATE_PLAYING
+        val moving = p?.state == PlaybackStateCompat.STATE_PLAYING
+        val buffering = p?.state == PlaybackStateCompat.STATE_BUFFERING || p?.state == PlaybackStateCompat.STATE_CONNECTING
         // the session's position is on the phone's uptime clock; the watch counts on from wall-clock time
-        val pos = p?.let { if (playing && it.lastPositionUpdateTime > 0) it.position + ((now - it.lastPositionUpdateTime) * speed).toLong() else it.position } ?: 0
+        val pos = p?.let { if (moving && it.lastPositionUpdateTime > 0) it.position + ((now - it.lastPositionUpdateTime) * speed).toLong() else it.position } ?: 0
         val queue = c.queue.orEmpty()
         val info = c.playbackInfo
         val id = m?.getString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID) ?: ""
@@ -150,8 +151,9 @@ class PhoneRemote private constructor(private val context: Context) : RemoteTarg
             positionMs = pos.coerceAtLeast(0),
             updatedAt = System.currentTimeMillis(),
             speed = speed,
-            playing = playing,
-            buffering = p?.state == PlaybackStateCompat.STATE_BUFFERING || p?.state == PlaybackStateCompat.STATE_CONNECTING,
+            // audio_service says "buffering" or "connecting" whether the song will play or stay paused after it
+            playing = moving || (buffering && PausedSleep.setToPlay()),
+            buffering = buffering,
             // Encore's heart button shows a full heart while the song is liked (playback/handler.dart); its words change
             starred = p?.customActions?.firstOrNull { it.action == "toggleStar" }?.icon == R.drawable.ic_heart_filled,
             volume = info?.currentVolume ?: 0,

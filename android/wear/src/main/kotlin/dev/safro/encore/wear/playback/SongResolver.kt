@@ -15,8 +15,7 @@ class SongResolver(
     private val network: () -> NetKind,
     private val settings: () -> Settings,
 ) {
-    fun quality(net: NetKind, s: Settings = settings()): Pair<String, Int> =
-        if (net == NetKind.WIFI) s.wifiFormat to s.wifiBitrate else s.mobileFormat to s.mobileBitrate
+    fun quality(net: NetKind, s: Settings = settings()): Pair<String, Int> = streamQuality(net, s)
 
     /**
      * A song playing once. The player opens it again to carry on after a dropped connection (and when you seek),
@@ -39,3 +38,7 @@ class SongResolver(
 
     fun isDownloaded(songId: String) = downloaded(songId) != null
 }
+
+/** The format and kbps a stream is asked for on [net]. */
+internal fun streamQuality(net: NetKind, s: Settings): Pair<String, Int> =
+    if (net == NetKind.WIFI) s.wifiFormat to s.wifiBitrate else s.mobileFormat to s.mobileBitrate

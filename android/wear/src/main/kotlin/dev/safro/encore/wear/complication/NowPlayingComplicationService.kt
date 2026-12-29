@@ -10,17 +10,29 @@ import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
+import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
-import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.SuspendingTimelineComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.TimeInterval
+import androidx.wear.watchface.complications.datasource.TimelineEntry
 import dev.safro.encore.wear.Graph
 import dev.safro.encore.wear.MainActivity
 import dev.safro.encore.wear.R
 import dev.safro.encore.wear.data.NowPlayingStore
+import java.time.Duration
+import java.time.Instant
 
 /** A watch-face complication: the song playing now (short: its title; long: title and artist). */
-class NowPlayingComplicationService : SuspendingComplicationDataSourceService() {
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        build(this, request.complicationType, Graph.get(this).nowPlaying.current())
+class NowPlayingComplicationService : SuspendingTimelineComplicationDataSourceService() {
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
+        val store = Graph.get(this).nowPlaying
+        val type = request.complicationType
+        val shown = build(this, type, store.current()) ?: return null
+        // the watch face puts it away by itself: Encore's own timers don't run while it's frozen or gone
+        val end = store.until()?.let { Instant.ofEpochMilli(it) } ?: return ComplicationDataTimeline(shown, emptyList())
+        val nothing = build(this, type, null) ?: return ComplicationDataTimeline(shown, emptyList())
+        return ComplicationDataTimeline(shown, listOf(TimelineEntry(TimeInterval(end, end.plus(Duration.ofDays(365))), nothing)))
+    }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         build(this, type, NowPlayingStore.Info("Blue in Green", "Miles Davis", playing = true, onPhone = false))
@@ -36,7 +48,7 @@ class NowPlayingComplicationService : SuspendingComplicationDataSourceService() 
             val (title, artist) = words(info)
             val image = MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_stat_encore)).build()
             val tap = PendingIntent.getActivity(
-                context, 2,
+                context, if (info?.onPhone == true) 3 else 2, // (two at once in a timeline: each its own)
                 Intent(context, MainActivity::class.java).putExtra(
                     MainActivity.EXTRA_OPEN,
                     if (info?.onPhone == true) MainActivity.OPEN_REMOTE else MainActivity.OPEN_PLAYER,

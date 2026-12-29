@@ -124,6 +124,15 @@ class SubsonicClient(
     /** A stream at [format] ("raw": the original file) and [bitrate] kbps (0: the server's choice). */
     suspend fun streamUrl(songId: String, format: String, bitrate: Int): HttpUrl = url("stream", *streamParams(songId, format, bitrate))
 
+    /**
+     * Can that stream be played from the middle? Not while the server is still converting the song: it sends what
+     * it has so far, and parts of it (206) only once it's finished.
+     */
+    suspend fun streamSeekable(songId: String, format: String, bitrate: Int): Boolean {
+        val req = Request.Builder().url(streamUrl(songId, format, bitrate)).header("Range", "bytes=0-0").build()
+        return withContext(Dispatchers.IO) { http.newCall(req).execute().use { it.code == 206 } }
+    }
+
     /** For downloads: the original file comes from `download` (which servers let you resume), else a transcode. */
     suspend fun downloadUrl(songId: String, format: String, bitrate: Int): HttpUrl =
         if (format == "raw") url("download", "id" to songId) else streamUrl(songId, format, bitrate)

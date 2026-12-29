@@ -143,9 +143,10 @@ as the server; with plain Navidrome they just don't appear.
   asked for is forgotten. Downloads keep going in the background, also when you swipe Encore away, with a quiet
   "Downloading" notification.
 - Over a USB cable: plug the phone (USB debugging on) into the computer that runs your server and run
-  `tools/encore-usb.sh` there. Everything (browsing, playing, downloads) then goes through the cable, without
-  Wi-Fi, internet or a VPN; Settings › Downloads › Copy all fetches the whole library. Unplug any time: it
-  carries on over the network.
+  `tools/encore-usb.sh` there; the first time, open "Copy music over a USB cable" in Settings › Downloads (the
+  phone looks for the cable only from then on). Everything (browsing, playing, downloads) then goes through the
+  cable, without Wi-Fi, internet or a VPN; Settings › Downloads › Copy all fetches the whole library. Unplug any
+  time: it carries on over the network.
 - Server address (Settings › Server): your server has another address now, e.g. a public one besides the
   one on your VPN? Change it there: Encore first checks that the same server answers at it with your login
   (and has the songs you have from it), then carries on there with your downloads, queue, pins and settings
