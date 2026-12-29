@@ -43,6 +43,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     private var controller: MediaController? = null
     private var ticker: Job? = null
+    private var reopening: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
@@ -87,7 +88,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
                 c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE),
             buffering = c.playbackState == Player.STATE_BUFFERING,
             positionMs = c.currentPosition.coerceAtLeast(0),
-            durationMs = c.duration.takeIf { it > 0 } ?: ((c.currentMediaItem?.mediaMetadata?.durationMs) ?: 0),
+            durationMs = length(c),
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem() || c.currentPosition > 3000,
             queue = items,
@@ -126,13 +127,48 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     fun next() = move { it.seekToNextMediaItem() }
     fun previous() = move { it.seekToPrevious() }
-    fun seekTo(ms: Long) = move { it.seekTo(ms) }
+    fun seekTo(ms: Long) = move { goTo(it, ms) }
     fun skipBy(ms: Long) = move {
-        when (val to = skipTarget(it.currentPosition.coerceAtLeast(0), ms, it.duration.coerceAtLeast(0), it.hasNextMediaItem())) {
+        when (val to = skipTarget(it.currentPosition.coerceAtLeast(0), ms, length(it), it.hasNextMediaItem())) {
             null -> it.seekToNextMediaItem()
-            else -> it.seekTo(to)
+            else -> goTo(it, to)
         }
     }
+
+    /** The song's length: the player's, or (it doesn't know a stream's that's still being converted) the server's. */
+    private fun length(c: Player): Long = c.duration.takeIf { it > 0 } ?: c.currentMediaItem?.mediaMetadata?.durationMs ?: 0
+
+    private fun goTo(c: MediaController, ms: Long) {
+        when {
+            c.isCurrentMediaItemSeekable -> c.seekTo(ms)
+            ms <= 0 -> c.seekTo(c.currentMediaItemIndex, 0) // starting over always works
+            reopening?.isActive != true -> reopening = scope.launch { reopenAt(c, ms) }
+        }
+    }
+
+    /**
+     * To [ms] in a stream that was still being converted when it was opened: the player can't move in that one, but
+     * once the server has all of it, it can in the same stream opened again. Until then nothing happens.
+     */
+    private suspend fun reopenAt(c: MediaController, ms: Long) {
+        val g = Graph.get(context)
+        val id = c.currentMediaItem?.mediaId ?: return
+        g.networks.acquire() // the player lets go of the network for a moment
+        try {
+            val ready = g.downloads.fileFor(id) != null || runCatching {
+                val (format, bitrate) = streamQuality(g.networks.kind(), g.settings.current)
+                g.client.streamSeekable(id, format, bitrate)
+            }.getOrDefault(false)
+            if (!ready || controller !== c || c.currentMediaItem?.mediaId != id) return
+            c.stop()
+            c.seekTo(c.currentMediaItemIndex, ms)
+            c.prepare()
+            delay(2000)
+        } finally {
+            g.networks.release()
+        }
+    }
+
     fun skipTo(index: Int) = move { it.seekTo(index, 0) }
 }
 

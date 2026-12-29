@@ -91,7 +91,9 @@ class PlaybackService : MediaSessionService() {
 
     private fun listener(player: ExoPlayer) = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            tally.start(mediaItem?.mediaId, player.duration.takeIf { it > 0 } ?: 0, player.isPlaying)?.let(graph::played)
+            // (the player doesn't know the length of a stream still being converted; the server told it with the song)
+            val length = player.duration.takeIf { it > 0 } ?: mediaItem?.mediaMetadata?.durationMs ?: 0
+            tally.start(mediaItem?.mediaId, length, player.isPlaying)?.let(graph::played)
             mediaItem?.mediaId?.let { nowPlayingScrobble(it) }
             publish(player)
             holdNetwork(player)
