@@ -156,8 +156,9 @@ fun PlayerScreen(ui: NowPlayingUi, actions: PlayerActions, showVolume: Boolean =
                         maxLines = 1,
                         modifier = Modifier.fillMaxWidth().basicMarquee(iterations = if (ambient) 0 else Int.MAX_VALUE),
                     )
+                    // what's wrong matters more than who sings
                     Text(
-                        ui.artist,
+                        ui.message ?: ui.artist,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

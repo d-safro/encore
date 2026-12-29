@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.safro.encore.wear.Graph
@@ -91,7 +93,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             queue = items,
             index = c.currentMediaItemIndex,
             needsHeadphones = c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT,
-            error = c.playerError?.message,
+            error = c.playerError?.let { playError(it.errorCode) },
         )
     }
 
@@ -113,15 +115,30 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     private fun with(f: (MediaController) -> Unit) { scope.launch { f(connect()); refresh() } }
 
-    fun toggle() = with { if (it.isPlaying || it.playWhenReady) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
-    fun next() = with { it.seekToNextMediaItem() }
-    fun previous() = with { it.seekToPrevious() }
-    fun seekTo(ms: Long) = with { it.seekTo(ms) }
-    fun skipBy(ms: Long) = with {
+    /** As Media3's own play button: at the queue's end the last song starts again, after an error it's tried again. */
+    fun toggle() = with { Util.handlePlayPauseButtonAction(it) }
+
+    /** [with], for going to another song or place: a player that gave up on a song only goes on when it's prepared again. */
+    private fun move(f: (MediaController) -> Unit) = with {
+        f(it)
+        if (it.playbackState == Player.STATE_IDLE && it.mediaItemCount > 0) it.prepare()
+    }
+
+    fun next() = move { it.seekToNextMediaItem() }
+    fun previous() = move { it.seekToPrevious() }
+    fun seekTo(ms: Long) = move { it.seekTo(ms) }
+    fun skipBy(ms: Long) = move {
         when (val to = skipTarget(it.currentPosition.coerceAtLeast(0), ms, it.duration.coerceAtLeast(0), it.hasNextMediaItem())) {
             null -> it.seekToNextMediaItem()
             else -> it.seekTo(to)
         }
     }
-    fun skipTo(index: Int) = with { it.seekTo(index, 0) }
+    fun skipTo(index: Int) = move { it.seekTo(index, 0) }
+}
+
+/** Why a song doesn't play, in words short enough for the player screen ([code]: the player's own). */
+internal fun playError(code: Int) = when (code) {
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Can't reach the server"
+    else -> "Couldn't play this song"
 }
