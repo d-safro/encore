@@ -3,6 +3,7 @@ package dev.safro.encore.wear.downloads
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -39,6 +40,7 @@ class RangeDownloader(private val http: Call.Factory) {
             val have = if (part.exists()) part.length() else 0L
             val req = Request.Builder().url(url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
             http.newCall(req).execute().use { res ->
+                if (res.isSuccessful) refuseWords(res)
                 when (res.code) {
                     206 -> {
                         val range = ContentRange.parse(res.header("Content-Range"))
@@ -68,6 +70,14 @@ class RangeDownloader(private val http: Call.Factory) {
             return dest.length()
         }
         throw IOException("Download didn't finish")
+    }
+
+    /** Words in place of music: Subsonic servers say no ("File not found", "Wrong password") with status 200, as JSON
+     *  or XML; a web page isn't from the server at all (a Wi-Fi's sign-in page), so that's for another try. */
+    private fun refuseWords(res: Response) {
+        val type = res.body.contentType() ?: return
+        if (type.subtype.endsWith("json") || type.subtype.endsWith("xml")) throw PermanentDownloadException("The server refused this file")
+        if (type.type == "text" && type.subtype == "html") throw IOException("That's a web page, not the song")
     }
 
     private fun write(

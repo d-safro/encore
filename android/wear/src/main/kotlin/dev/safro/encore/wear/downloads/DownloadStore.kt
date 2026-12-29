@@ -47,8 +47,13 @@ class DownloadStore(private val dir: File) {
     val state: StateFlow<Downloads> = _state.asStateFlow()
     val current get() = _state.value
 
-    private fun load(): Downloads =
-        runCatching { json.decodeFromString(Downloads.serializer(), file.readText()) }.getOrDefault(Downloads())
+    private fun load(): Downloads {
+        val d = runCatching { json.decodeFromString(Downloads.serializer(), file.readText()) }.getOrDefault(Downloads())
+        // up to 1.30 a server's refusal (under 200 bytes of text) was kept as the song: that one is still to be downloaded
+        return d.copy(songs = d.songs.mapValues { (_, k) ->
+            if (!k.done || k.bytes >= NOT_A_SONG) k else k.copy(done = false, bytes = 0).also { deleteFiles(k) }
+        })
+    }
 
     @Synchronized
     private fun change(f: (Downloads) -> Downloads) {
@@ -114,5 +119,9 @@ class DownloadStore(private val dir: File) {
     fun fileName(song: Song, format: String): String {
         val ext = if (format == "raw") song.suffix.ifEmpty { "audio" } else format
         return song.id.replace(Regex("[^A-Za-z0-9._-]"), "_") + "." + ext.replace(Regex("[^A-Za-z0-9]"), "")
+    }
+
+    private companion object {
+        const val NOT_A_SONG = 1024L
     }
 }
