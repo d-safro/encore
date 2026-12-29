@@ -440,9 +440,16 @@ class MainActivity : AudioServiceActivity() {
 
     private fun showOutputSwitcher(): Boolean {
         if (Build.VERSION.SDK_INT >= 34 && MediaRouter2.getInstance(this).showSystemOutputSwitcher()) return true
-        return try {    // older Android: System UI's media output dialog
-            sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
-                .setPackage("com.android.systemui").putExtra("package_name", packageName))
+        return try {
+            if (Build.VERSION.SDK_INT >= 31) {   // Android 12 and 13: System UI's media output dialog
+                sendBroadcast(Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
+                    .setPackage("com.android.systemui").putExtra("package_name", packageName))
+            } else {   // Android 11: a panel of Settings. Android 10 keeps it to itself, older ones have none: this throws
+                startActivity(Intent("com.android.settings.panel.action.MEDIA_OUTPUT")
+                    .setPackage("com.android.settings")
+                    .putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             true
         } catch (e: Exception) {
             startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
