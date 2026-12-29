@@ -12,6 +12,7 @@ import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.media.MediaBrowserServiceCompat
@@ -34,6 +35,9 @@ class DownloadService : Service() {
     }
     private var holdsPlayer = false
 
+    // Android keeps the app running for this service, but not the processor once the screen is off
+    private var awake: PowerManager.WakeLock? = null
+
     override fun onCreate() {
         super.onCreate()
         holdsPlayer = try {
@@ -42,9 +46,13 @@ class DownloadService : Service() {
         } catch (e: Exception) {
             false
         }
+        awake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "encore:downloads")
+            .apply { acquire(AWAKE_MS) }
     }
 
     override fun onDestroy() {
+        awake?.let { if (it.isHeld) it.release() }
         try {
             unbindService(player)
         } catch (e: IllegalArgumentException) {
@@ -112,6 +120,7 @@ class DownloadService : Service() {
 
     companion object {
         private const val ID = 4207
+        private const val AWAKE_MS = 6 * 3600_000L // at most; Dart ends this service minutes after nothing arrives any more
         private const val CHANNEL = "dev.safro.encore.downloads"
         private var last = -1
 

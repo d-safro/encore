@@ -20,6 +20,12 @@ void main() {
     expect(_audioService('AudioServicePlugin'), matches(RegExp(r'void onDestroy\(\) \{\s*disposeFlutterEngine\(\);')));
     expect(_audioService('AudioService'), contains('class AudioService extends MediaBrowserServiceCompat'));
     expect(service, matches(RegExp(r'AudioService::class\.java[^}]*bindService\([^)]*BIND_AUTO_CREATE\)')));
-    expect(service, matches(RegExp(r'override fun onDestroy\(\) \{\s*try \{\s*unbindService\(player\)')));
+    expect(service, matches(RegExp(r'override fun onDestroy\(\) \{[^}]*\}\s*try \{\s*unbindService\(player\)')));
+  });
+
+  test('the phone stays awake for as long as the service runs, and no longer', () {
+    expect(service, matches(RegExp(r'override fun onCreate\(\) \{[\s\S]*PARTIAL_WAKE_LOCK[\s\S]*acquire\(AWAKE_MS\)[\s\S]*fun onDestroy')));
+    expect(service, matches(RegExp(r'override fun onDestroy\(\) \{\s*awake\?\.let \{ if \(it\.isHeld\) it\.release\(\) \}')));
+    expect(File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), contains('android.permission.WAKE_LOCK'));
   });
 }
