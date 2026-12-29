@@ -2,12 +2,14 @@ package dev.safro.encore
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRouter
 import android.media.MediaRouter2
 import android.os.Build
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -271,6 +273,11 @@ class MainActivity : AudioServiceActivity() {
                     "downloading" -> {   // songs still to download (0: done): keeps the app running meanwhile
                         DownloadService.update(applicationContext, call.argument<Int>("count") ?: 0)
                         result.success(true)
+                    }
+                    "usbDebugging" -> {   // plugged in with USB debugging on: only then can encore-usb be at the other end
+                        val debugging = Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) != 0
+                        val battery = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        result.success(debugging && (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0)
                     }
                     "canInstall" -> result.success(Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())
                     "allowInstalls" -> {

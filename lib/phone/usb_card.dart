@@ -6,6 +6,8 @@ import 'package:encore_core/data/usb_link.dart';
 import 'package:encore_core/ui/actions.dart';
 import 'package:encore_core/ui/widgets.dart';
 
+import 'usb_link.dart';
+
 /// Downloads screen: copy music over a USB cable from the computer that runs the server.
 class UsbCard extends ConsumerWidget {
   const UsbCard({super.key});
@@ -42,6 +44,11 @@ class UsbCard extends ConsumerWidget {
         ),
       );
     }
+    // reading how it works is asking for it: the phone looks for the cable only from then on (see PhoneUsbLink)
+    void look() {
+      if (ref.read(usbLinkProvider.notifier) case final PhoneUsbLink link) link.switchOn();
+    }
+
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       clipBehavior: Clip.antiAlias,
@@ -50,6 +57,9 @@ class UsbCard extends ConsumerWidget {
         title: const Text('Copy music over a USB cable'),
         subtitle: const Text('Much faster than Wi-Fi, from the computer that runs your server'),
         shape: const Border(),
+        onExpansionChanged: (open) {
+          if (open) look();
+        },
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -76,7 +86,7 @@ class UsbCard extends ConsumerWidget {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => ref.read(usbLinkProvider.notifier).check(),
+              onPressed: look,
               child: const Text('Check again'),
             ),
           ),
