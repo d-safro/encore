@@ -14,6 +14,9 @@ class OverCapException(val needBytes: Long) : IOException("Not enough room under
 /** The server won't give this file (gone, or not allowed): trying again won't help. */
 class PermanentDownloadException(message: String) : IOException(message)
 
+/** The server couldn't make this file (a song it can't convert, say): the next one may still work. */
+class ServerFailedException(message: String) : IOException(message)
+
 /**
  * One file, resumable: what has arrived so far waits in `<file>.part`, and the next try asks for the rest
  * with an HTTP Range request. A server that ignores the range (200) starts the file over; one whose range
@@ -63,7 +66,8 @@ class RangeDownloader(private val http: Call.Factory) {
                         }
                     }
                     401, 403, 404, 410 -> throw PermanentDownloadException("Server answered ${res.code}")
-                    else -> throw IOException("Server answered ${res.code}")
+                    408, 429, 502, 503, 504 -> throw IOException("Server answered ${res.code}") // busy or away: any song would fail
+                    else -> throw ServerFailedException("Server answered ${res.code}")
                 }
             }
             if (!part.renameTo(dest)) throw IOException("Couldn't save the file")

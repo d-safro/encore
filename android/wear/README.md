@@ -21,7 +21,8 @@ platform's own toolkit.
   in by itself (or tap *Use phone's sign-in*). You can also type a server on the watch.
 - **Downloads:** keep an album or playlist on the watch for offline listening. WorkManager downloads them
   song by song, resuming a cut-off song with an HTTP `Range` request, under a storage cap you set
-  (Settings → Storage cap).
+  (Settings → Storage cap). Opening the app, or the album or playlist, brings in a kept playlist's new songs
+  (and drops the ones taken out of it) and goes on with a download that stopped.
 - **On the watch face:** a tile (what's playing with play/pause, or one tap to shuffle a playlist you
   choose), a now-playing complication, and an ongoing activity while music plays.
 - **Routing like the phone:** the server's home-network address (`localAddress`) while it answers there,

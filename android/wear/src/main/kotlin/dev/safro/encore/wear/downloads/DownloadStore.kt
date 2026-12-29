@@ -74,14 +74,45 @@ class DownloadStore(private val dir: File) {
         d.copy(collections = d.collections.filter { it.key != c.key } + c, songs = kept)
     }
 
-    /** Removes it, and the files of songs no other download needs. */
-    fun remove(key: String) = change { d ->
-        val rest = d.collections.filter { it.key != key }
-        val needed = rest.flatMap { it.songIds }.toSet()
-        val kept = d.songs.filter { (id, k) ->
-            (id in needed).also { keep -> if (!keep) deleteFiles(k) }
+    /**
+     * A kept album or playlist as the server has it now: new songs join it, and what's no longer in it goes from the
+     * watch. Returns whether something of it is still to be downloaded.
+     */
+    fun update(key: String, name: String, coverArt: String, songs: List<Song>): Boolean {
+        val c = collection(key) ?: return false
+        val ids = songs.map { it.id }.distinct()
+        // (a list that came back empty is no reason to throw the music away)
+        if (ids.isNotEmpty() && (ids != c.songIds || name != c.name)) change { d ->
+            val kept = d.songs + songs.associate { s -> s.id to (d.songs[s.id]?.copy(song = s) ?: KeptSong(s)) }
+            val done = ids.all { kept[it]?.done == true }
+            needed(d.copy(
+                collections = d.collections.map {
+                    if (it.key != key) it
+                    // (one that's downloading now goes on with the new songs)
+                    else it.copy(name = name, coverArt = coverArt, songIds = ids, error = "", state = when {
+                        it.state == DownloadState.DOWNLOADING -> it.state
+                        done -> DownloadState.DONE
+                        else -> DownloadState.QUEUED
+                    })
+                },
+                songs = kept,
+            ))
         }
-        d.copy(collections = rest, songs = kept)
+        return missing(key)
+    }
+
+    /** Is something of it still to be downloaded? */
+    fun missing(key: String) = collection(key)?.let { current.doneCount(it) < it.songIds.size } ?: false
+
+    /** Removes it, and the files of songs no other download needs. */
+    fun remove(key: String) = change { d -> needed(d.copy(collections = d.collections.filter { it.key != key })) }
+
+    /** Without the songs (and their files) that nothing kept needs any more. */
+    private fun needed(d: Downloads): Downloads {
+        val needed = d.collections.flatMap { it.songIds }.toSet()
+        return d.copy(songs = d.songs.filter { (id, k) ->
+            (id in needed).also { keep -> if (!keep) deleteFiles(k) }
+        })
     }
 
     private fun deleteFiles(k: KeptSong) {
@@ -96,7 +127,8 @@ class DownloadStore(private val dir: File) {
     }
 
     fun songDone(id: String, fileName: String, bytes: Long) = change { d ->
-        val k = d.songs[id] ?: return@change d
+        // (taken out of the download while it was arriving)
+        val k = d.songs[id] ?: return@change d.also { File(musicDir, fileName).delete() }
         d.copy(songs = d.songs + (id to k.copy(file = fileName, bytes = bytes, done = true)))
     }
 

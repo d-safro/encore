@@ -103,7 +103,13 @@ fun WearApp(graph: Graph, player: PlayerConnection, volume: Volume, ambient: Boo
                     composable(Routes.SETTINGS) { SettingsRoute(graph, nav) }
                     composable(Routes.CAP) {
                         val s by graph.settings.settings.collectAsState()
-                        CapScreen(s.downloadCapMb, SettingsStore.CAPS_MB) { mb -> graph.settings.update { it.copy(downloadCapMb = mb) }; nav.popBackStack() }
+                        CapScreen(s.downloadCapMb, SettingsStore.CAPS_MB) { mb ->
+                            val more = mb > s.downloadCapMb
+                            graph.settings.update { it.copy(downloadCapMb = mb) }
+                            // what didn't fit goes on
+                            if (more) graph.downloads.current.collections.filter { it.state == DownloadState.FULL }.forEach { DownloadWorker.again(graph, it.key) }
+                            nav.popBackStack()
+                        }
                     }
                     composable(Routes.TILE_PLAYLIST) {
                         val lists by load(account) { graph.client.playlists() }
@@ -117,6 +123,7 @@ fun WearApp(graph: Graph, player: PlayerConnection, volume: Volume, ambient: Boo
             }
         }
     }
+    LaunchedEffect(account) { if (account != null) DownloadWorker.refresh(graph) }
     LaunchedEffect(account) {
         if (account == null && nav.currentDestination?.route != Routes.SIGN_IN) {
             nav.navigate(Routes.SIGN_IN) { popUpTo(0); launchSingleTop = true }
@@ -379,6 +386,10 @@ private fun SongsRoute(
     val st by player.state.collectAsState()
     val key = "$keepKind:$keepId"
     val c = downloads.collections.firstOrNull { it.key == key }
+    // kept on the watch: new songs in it, and any still missing, are fetched too
+    LaunchedEffect(songs) {
+        if (c != null && songs is Load.Ok && graph.downloads.update(key, title, coverArt ?: "", songs.value)) DownloadWorker.again(graph, key)
+    }
     // offline: an album or playlist on the watch still opens from what was kept
     val shown = if (songs is Load.Failed && c != null) Load.Ok(downloads.songsOf(c).map { it.song }) else songs
     SongsScreen(
