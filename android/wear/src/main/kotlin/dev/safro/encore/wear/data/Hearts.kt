@@ -43,8 +43,19 @@ class NowPlayingStore(private val context: Context, private val prefs: SharedPre
 
     private val _info = MutableStateFlow(read())
     val info: StateFlow<Info?> = _info.asStateFlow()
+    private var refreshedAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private val expire = Runnable { if (_info.value?.onPhone == true && current() == null) write(null) }
+
+    init {
+        // left by a process that was killed: the watch's own player went with it, and so did the timer for the phone's
+        val left = _info.value
+        when {
+            left == null -> {}
+            !left.onPhone || current() == null -> write(null)
+            else -> main.postDelayed(expire, prefs.getLong("npAt", 0) + PHONE_STALE_MS + 1_000 - System.currentTimeMillis())
+        }
+    }
 
     private fun read(): Info? {
         val t = prefs.getString("npTitle", null) ?: return null
@@ -53,6 +64,9 @@ class NowPlayingStore(private val context: Context, private val prefs: SharedPre
 
     /** What the tile and complication show now (the phone's, if it's stale, isn't). */
     fun current(now: Long = System.currentTimeMillis()): Info? = shown(_info.value, prefs.getLong("npAt", 0), now)
+
+    /** Until when the watch face may show it without hearing from Encore, which may be frozen or gone by then. */
+    fun until(now: Long = System.currentTimeMillis()): Long? = until(current(now), prefs.getLong("npAt", 0), now)
 
     /** [fromPhone]: news from the phone (null there means the phone plays nothing). */
     fun set(info: Info?, fromPhone: Boolean = info?.onPhone == true) {
@@ -64,7 +78,11 @@ class NowPlayingStore(private val context: Context, private val prefs: SharedPre
             main.removeCallbacks(expire)
             if (info != null) main.postDelayed(expire, PHONE_STALE_MS + 1_000)
         }
-        if (info == cur && wasShown) return
+        if (info == cur && wasShown) {
+            // the watch face was told to put it away 5 minutes after that news: now there's newer
+            if (fromPhone && info != null && System.currentTimeMillis() - refreshedAt > 60_000) refreshSurfaces()
+            return
+        }
         write(info)
     }
 
@@ -79,6 +97,7 @@ class NowPlayingStore(private val context: Context, private val prefs: SharedPre
 
     /** Ask Wear OS to redraw the tile and complications. */
     fun refreshSurfaces() {
+        refreshedAt = System.currentTimeMillis()
         runCatching { TileService.getUpdater(context).requestUpdate(NowPlayingTileService::class.java) }
         runCatching {
             ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, NowPlayingComplicationService::class.java))
@@ -90,10 +109,21 @@ class NowPlayingStore(private val context: Context, private val prefs: SharedPre
         /** The phone's song is shown this long after its last news. */
         const val PHONE_STALE_MS = 5 * 60_000L
 
+        /** A song paused on the watch, on the watch face. */
+        const val PAUSED_STALE_MS = 60 * 60_000L
+
         /** The phone's song never covers up the watch's own while that plays, and the phone playing nothing
          *  never clears the watch's own. */
         fun accepts(cur: Info?, next: Info?, fromPhone: Boolean) =
             !fromPhone || cur == null || cur.onPhone || (next != null && !cur.playing)
+
+        /** When [info] shouldn't be shown any more (null: while it plays there's always news when it ends). */
+        fun until(info: Info?, phoneAt: Long, now: Long): Long? = when {
+            info == null -> null
+            info.onPhone -> phoneAt + PHONE_STALE_MS
+            !info.playing -> now + PAUSED_STALE_MS
+            else -> null
+        }
 
         fun shown(info: Info?, phoneAt: Long, now: Long): Info? =
             if (info?.onPhone == true && now - phoneAt > PHONE_STALE_MS) null else info

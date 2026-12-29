@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.safro.encore.wear.Graph
@@ -41,6 +43,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     private var controller: MediaController? = null
     private var ticker: Job? = null
+    private var reopening: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
@@ -80,16 +83,18 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         val items = (0 until c.mediaItemCount).map { SongItems.toSong(c.getMediaItemAt(it)) }
         _state.value = PlayerState(
             song = c.currentMediaItem?.let(SongItems::toSong),
-            playing = c.isPlaying,
+            // (isPlaying is false while the song still loads)
+            playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING &&
+                c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE),
             buffering = c.playbackState == Player.STATE_BUFFERING,
             positionMs = c.currentPosition.coerceAtLeast(0),
-            durationMs = c.duration.takeIf { it > 0 } ?: ((c.currentMediaItem?.mediaMetadata?.durationMs) ?: 0),
+            durationMs = length(c),
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem() || c.currentPosition > 3000,
             queue = items,
             index = c.currentMediaItemIndex,
             needsHeadphones = c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT,
-            error = c.playerError?.message,
+            error = c.playerError?.let { playError(it.errorCode) },
         )
     }
 
@@ -111,15 +116,65 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     private fun with(f: (MediaController) -> Unit) { scope.launch { f(connect()); refresh() } }
 
-    fun toggle() = with { if (it.isPlaying || it.playWhenReady) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
-    fun next() = with { it.seekToNextMediaItem() }
-    fun previous() = with { it.seekToPrevious() }
-    fun seekTo(ms: Long) = with { it.seekTo(ms) }
-    fun skipBy(ms: Long) = with {
-        when (val to = skipTarget(it.currentPosition.coerceAtLeast(0), ms, it.duration.coerceAtLeast(0), it.hasNextMediaItem())) {
+    /** As Media3's own play button: at the queue's end the last song starts again, after an error it's tried again. */
+    fun toggle() = with { Util.handlePlayPauseButtonAction(it) }
+
+    /** [with], for going to another song or place: a player that gave up on a song only goes on when it's prepared again. */
+    private fun move(f: (MediaController) -> Unit) = with {
+        f(it)
+        if (it.playbackState == Player.STATE_IDLE && it.mediaItemCount > 0) it.prepare()
+    }
+
+    fun next() = move { it.seekToNextMediaItem() }
+    fun previous() = move { it.seekToPrevious() }
+    fun seekTo(ms: Long) = move { goTo(it, ms) }
+    fun skipBy(ms: Long) = move {
+        when (val to = skipTarget(it.currentPosition.coerceAtLeast(0), ms, length(it), it.hasNextMediaItem())) {
             null -> it.seekToNextMediaItem()
-            else -> it.seekTo(to)
+            else -> goTo(it, to)
         }
     }
-    fun skipTo(index: Int) = with { it.seekTo(index, 0) }
+
+    /** The song's length: the player's, or (it doesn't know a stream's that's still being converted) the server's. */
+    private fun length(c: Player): Long = c.duration.takeIf { it > 0 } ?: c.currentMediaItem?.mediaMetadata?.durationMs ?: 0
+
+    private fun goTo(c: MediaController, ms: Long) {
+        when {
+            c.isCurrentMediaItemSeekable -> c.seekTo(ms)
+            ms <= 0 -> c.seekTo(c.currentMediaItemIndex, 0) // starting over always works
+            reopening?.isActive != true -> reopening = scope.launch { reopenAt(c, ms) }
+        }
+    }
+
+    /**
+     * To [ms] in a stream that was still being converted when it was opened: the player can't move in that one, but
+     * once the server has all of it, it can in the same stream opened again. Until then nothing happens.
+     */
+    private suspend fun reopenAt(c: MediaController, ms: Long) {
+        val g = Graph.get(context)
+        val id = c.currentMediaItem?.mediaId ?: return
+        g.networks.acquire() // the player lets go of the network for a moment
+        try {
+            val ready = g.downloads.fileFor(id) != null || runCatching {
+                val (format, bitrate) = streamQuality(g.networks.kind(), g.settings.current)
+                g.client.streamSeekable(id, format, bitrate)
+            }.getOrDefault(false)
+            if (!ready || controller !== c || c.currentMediaItem?.mediaId != id) return
+            c.stop()
+            c.seekTo(c.currentMediaItemIndex, ms)
+            c.prepare()
+            delay(2000)
+        } finally {
+            g.networks.release()
+        }
+    }
+
+    fun skipTo(index: Int) = move { it.seekTo(index, 0) }
+}
+
+/** Why a song doesn't play, in words short enough for the player screen ([code]: the player's own). */
+internal fun playError(code: Int) = when (code) {
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Can't reach the server"
+    else -> "Couldn't play this song"
 }

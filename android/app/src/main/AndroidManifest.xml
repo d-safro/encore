@@ -23,10 +23,12 @@
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true">
+        <!-- singleTask: one window only. A file manager may open a file in a window of its own (its task), and Encore's
+             windows share one engine, which draws in the newest and leaves the others blank -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -82,6 +84,14 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- Background jobs start with EncoreApplication's settings (ChecksWorker), not with the usual ones -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup" tools:node="remove" />
+        </provider>
         <!-- Keeps the app running while songs download in the background (a "Downloading" notification) -->
         <service android:name=".DownloadService" android:foregroundServiceType="dataSync" android:exported="false" />
         <!-- Home-screen widget -->
