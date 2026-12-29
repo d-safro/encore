@@ -22,6 +22,8 @@ data class Collection(
     val songIds: List<String> = emptyList(),
     val state: DownloadState = DownloadState.QUEUED,
     val error: String = "",
+    /** The playlist's [dev.safro.encore.wear.subsonic.Playlist.filledAt] when these were its songs. */
+    val filledAt: String = "",
 ) {
     val key get() = "$kind:$id"
 }
@@ -67,8 +69,8 @@ class DownloadStore(private val dir: File) {
 
     fun collection(key: String) = current.collections.firstOrNull { it.key == key }
 
-    fun add(kind: String, id: String, name: String, coverArt: String, songs: List<Song>) = change { d ->
-        val c = Collection(id, kind, name, coverArt, songs.map { it.id }.distinct())
+    fun add(kind: String, id: String, name: String, coverArt: String, songs: List<Song>, filledAt: String = "") = change { d ->
+        val c = Collection(id, kind, name, coverArt, songs.map { it.id }.distinct(), filledAt = filledAt)
         val kept = d.songs.toMutableMap()
         for (s in songs) kept[s.id] = kept[s.id]?.copy(song = s) ?: KeptSong(s)
         d.copy(collections = d.collections.filter { it.key != c.key } + c, songs = kept)
@@ -78,18 +80,20 @@ class DownloadStore(private val dir: File) {
      * A kept album or playlist as the server has it now: new songs join it, and what's no longer in it goes from the
      * watch. Returns whether something of it is still to be downloaded.
      */
-    fun update(key: String, name: String, coverArt: String, songs: List<Song>): Boolean {
+    fun update(key: String, name: String, coverArt: String, songs: List<Song>, filledAt: String = ""): Boolean {
         val c = collection(key) ?: return false
         val ids = songs.map { it.id }.distinct()
+        // "100 random songs" are others each time it's asked: that's no news, or all of them would be fetched again
+        if (filledAt.isNotEmpty() && filledAt == c.filledAt && ids.size == c.songIds.size) return missing(key)
         // (a list that came back empty is no reason to throw the music away)
-        if (ids.isNotEmpty() && (ids != c.songIds || name != c.name)) change { d ->
+        if (ids.isNotEmpty() && (ids != c.songIds || name != c.name || filledAt != c.filledAt)) change { d ->
             val kept = d.songs + songs.associate { s -> s.id to (d.songs[s.id]?.copy(song = s) ?: KeptSong(s)) }
             val done = ids.all { kept[it]?.done == true }
             needed(d.copy(
                 collections = d.collections.map {
                     if (it.key != key) it
                     // (one that's downloading now goes on with the new songs)
-                    else it.copy(name = name, coverArt = coverArt, songIds = ids, error = "", state = when {
+                    else it.copy(name = name, coverArt = coverArt, songIds = ids, filledAt = filledAt, error = "", state = when {
                         it.state == DownloadState.DOWNLOADING -> it.state
                         done -> DownloadState.DONE
                         else -> DownloadState.QUEUED

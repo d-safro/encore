@@ -19,6 +19,8 @@ import dev.safro.encore.wear.R
 import dev.safro.encore.wear.subsonic.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -131,7 +133,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             for (c in g.downloads.current.collections) {
                 // (no answer offline. The name too: another server may have another playlist under this id)
                 if (c.kind == "playlist") runCatching { g.client.playlist(c.id) }.getOrNull()?.takeIf { it.name == c.name }
-                    ?.let { g.downloads.update(c.key, it.name, it.coverArt, it.songs) }
+                    ?.let { g.downloads.update(c.key, it.name, it.coverArt, it.songs, it.filledAt) }
                 // (over the cap: that needs room first)
                 if (g.downloads.missing(c.key) && g.downloads.collection(c.key)?.state != DownloadState.FULL) again(g, c.key)
             }
@@ -144,6 +146,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 /** What [fetchMissing] left: how many songs [failed], and whether another try [later] may still get some. */
 internal data class Fetched(val failed: Int, val later: Boolean)
 
+/** One song at a time, over all downloads: two that both miss the same song would write into the same file. */
+private val fetching = Mutex()
+
 /**
  * [fetch]es the songs of [key] that aren't on the watch yet, one by one. One that fails by itself is skipped and
  * doesn't keep the others waiting. Null: the download was removed meanwhile.
@@ -152,18 +157,20 @@ internal suspend fun fetchMissing(store: DownloadStore, key: String, fileName: (
     val failed = mutableSetOf<String>()
     var later = false
     while (true) {
-        // looked up each time: a playlist may get new songs while it downloads
-        val c = store.collection(key) ?: return null
-        val kept = store.current.songsOf(c).firstOrNull { !it.done && it.song.id !in failed } ?: return Fetched(failed.size, later)
-        val name = kept.file.ifEmpty { fileName(kept.song) }
-        store.songStarted(kept.song.id, name)
-        try {
-            store.songDone(kept.song.id, name, fetch(kept.song, File(store.musicDir, name)))
-        } catch (e: PermanentDownloadException) {
-            failed += kept.song.id
-        } catch (e: ServerFailedException) {
-            failed += kept.song.id
-            later = true
+        fetching.withLock {
+            // looked up each time: a playlist may get new songs while it downloads
+            val c = store.collection(key) ?: return null
+            val kept = store.current.songsOf(c).firstOrNull { !it.done && it.song.id !in failed } ?: return Fetched(failed.size, later)
+            val name = kept.file.ifEmpty { fileName(kept.song) }
+            store.songStarted(kept.song.id, name)
+            try {
+                store.songDone(kept.song.id, name, fetch(kept.song, File(store.musicDir, name)))
+            } catch (e: PermanentDownloadException) {
+                failed += kept.song.id
+            } catch (e: ServerFailedException) {
+                failed += kept.song.id
+                later = true
+            }
         }
     }
 }

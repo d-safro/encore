@@ -1,7 +1,13 @@
 package dev.safro.encore.wear.downloads
 
+import dev.safro.encore.wear.subsonic.Parse
 import dev.safro.encore.wear.subsonic.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -14,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A kept playlist follows the server's, and a download that stopped goes on. */
 class DownloadUpdateTest {
@@ -83,6 +90,37 @@ class DownloadUpdateTest {
         run(store) { if (it.id == "1") store.update(key, "Run", "", songs("1", "2")); 3_000 }
         assertFalse(store.missing(key))
         assertEquals(2, store.collection(key)!!.songIds.size)
+    }
+
+    /** "100 random songs" are others each time it's asked: the watch would fetch all of them each time Encore opens. */
+    @Test fun anotherDrawOfARandomPlaylistIsNoNews() {
+        val json = """{"playlist":{"id":"p","name":"Run","readonly":true,"changed":"2026-12-01T10:00:00Z","entry":[{"id":"1"},{"id":"2"}]}}"""
+        val p = Parse.playlist(Json.parseToJsonElement(json).jsonObject)
+        assertEquals("2026-12-01T10:00:00Z", p.filledAt)
+        assertEquals("", Parse.playlist(Json.parseToJsonElement(json.replace("\"readonly\":true,", "")).jsonObject).filledAt)
+
+        val store = kept("8", "9") // kept before this was written down: it follows once more
+        assertTrue(store.update(key, "Run", "", songs("1", "2"), p.filledAt))
+        run(store) { File(store.musicDir, "${it.id}.opus").writeBytes(ByteArray(3_000)); 3_000 }
+        assertFalse(store.update(key, "Run", "", songs("3", "4"), p.filledAt))
+        assertEquals(listOf("1", "2"), DownloadStore(tmp.root).collection(key)!!.songIds)
+        assertTrue(store.fileFor("1")!!.exists())
+        // its rules gave other songs
+        assertTrue(store.update(key, "Run", "", songs("3", "4"), "2026-12-02T10:00:00Z"))
+        assertEquals(listOf("3", "4"), store.collection(key)!!.songIds)
+    }
+
+    @Test fun aSongTwoDownloadsMissIsFetchedOnce() {
+        val store = kept("1", done = emptyList())
+        store.add("album", "a", "Album", "", songs("1"))
+        val asked = AtomicInteger()
+        runBlocking {
+            for (k in listOf(key, "album:a")) launch(Dispatchers.Default) {
+                fetchMissing(store, k, { "${it.id}.opus" }) { _, _ -> asked.incrementAndGet(); delay(200); 3_000 }
+            }
+        }
+        assertEquals(1, asked.get())
+        assertFalse(store.missing(key) || store.missing("album:a"))
     }
 
     @Test fun removedMeanwhile() {

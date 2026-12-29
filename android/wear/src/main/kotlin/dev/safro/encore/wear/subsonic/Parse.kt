@@ -58,6 +58,7 @@ object Parse {
         coverArt = j.str("coverArt"),
         durationSec = j.int("duration"),
         songs = songs(j, "entry"),
+        filledAt = if (j.str("readonly") == "true") j.str("changed") else "",
     )
 
     fun albumList(r: JsonObject): List<Album> =
