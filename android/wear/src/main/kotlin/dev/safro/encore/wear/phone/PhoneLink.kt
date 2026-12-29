@@ -37,7 +37,17 @@ data class PhoneState(
     val error: String? = null,
     /** When [nowPlaying] arrived, on the watch's clock. */
     val receivedAt: Long = 0,
-)
+) {
+    /** The phone can't be reached: its song stays on screen, but stands still where it was last known to be. */
+    fun lost(now: Long = System.currentTimeMillis()) = copy(
+        reachable = false,
+        nowPlaying = nowPlaying.copy(
+            positionMs = nowPlaying.positionAt(now - receivedAt + nowPlaying.updatedAt),
+            playing = false,
+            buffering = false,
+        ),
+    )
+}
 
 /**
  * Talks to Encore on the phone over the Wearable Data Layer (see wearlink): requests with
@@ -57,7 +67,7 @@ class PhoneLink(private val context: Context, private val scope: CoroutineScope)
     suspend fun send(c: Command): Reply? {
         val node = phoneNode()
         if (node == null) {
-            _state.value = _state.value.copy(reachable = false)
+            _state.value = _state.value.lost()
             return null
         }
         val bytes = withTimeoutOrNull(8_000) {
@@ -67,7 +77,7 @@ class PhoneLink(private val context: Context, private val scope: CoroutineScope)
         when (r) {
             is Reply.State -> onState(r.nowPlaying)
             is Reply.Error -> _state.value = _state.value.copy(reachable = true, error = r.message)
-            null -> _state.value = _state.value.copy(reachable = false)
+            null -> _state.value = _state.value.lost()
             else -> _state.value = _state.value.copy(reachable = true, error = null)
         }
         return r

@@ -229,7 +229,7 @@ private fun HomeRoute(graph: Graph, player: PlayerConnection, go: (String) -> Un
     HomeScreen(
         HomeUi(
             watchPlaying = st.song?.let { "${it.title} · ${it.artist}" },
-            phonePlaying = phone.nowPlaying.takeIf { !it.isEmpty }?.let { "${it.title} · ${it.artist}" },
+            phonePlaying = phone.nowPlaying.takeIf { !it.isEmpty && phone.reachable != false }?.let { "${it.title} · ${it.artist}" },
             phoneReachable = phone.reachable,
             downloads = downloads.collections.size,
         ),
