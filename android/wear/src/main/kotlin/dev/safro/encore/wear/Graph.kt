@@ -2,6 +2,7 @@ package dev.safro.encore.wear
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.core.content.edit
 import dev.safro.encore.wear.data.AccountStore
 import dev.safro.encore.wear.data.Hearts
 import dev.safro.encore.wear.data.NowPlayingStore
@@ -11,12 +12,15 @@ import dev.safro.encore.wear.net.NetworkCalls
 import dev.safro.encore.wear.net.Networks
 import dev.safro.encore.wear.net.ServerRouter
 import dev.safro.encore.wear.phone.PhoneLink
+import dev.safro.encore.wear.playback.ScrobbleWorker
+import dev.safro.encore.wear.playback.Scrobbles
 import dev.safro.encore.wear.subsonic.SubsonicClient
 import dev.safro.encore.wear.subsonic.SubsonicUrls
 import dev.safro.encore.wear.ui.ArtLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -57,18 +61,40 @@ class Graph private constructor(val app: Context) {
         clock = SystemClock::elapsedRealtime,
     )
 
-    init {
-        networks.onChange = { router.networkChanged() }
-    }
-
     val client = SubsonicClient({ accounts.current }, router::base, http)
     val downloads = DownloadStore(File(app.filesDir, "downloads"))
     val hearts = Hearts(client, scope)
     val nowPlaying = NowPlayingStore(app, prefs)
     val phone = PhoneLink(app, scope)
     val art = ArtLoader(app, client, http)
+    val scrobbles = Scrobbles(
+        load = { prefs.getStringSet(PENDING, emptySet()) ?: emptySet() },
+        save = { prefs.edit { putStringSet(PENDING, it) } },
+        account = { accounts.current },
+        submit = { id, at -> client.scrobble(id, true, at) },
+    )
+
+    init {
+        networks.onChange = {
+            router.networkChanged()
+            scope.launch { sendPlays() } // heard offline: maybe there's a network now
+        }
+        scope.launch { accounts.account.collect { if (sendPlays()) ScrobbleWorker.enqueue(app) } }
+    }
+
+    /** The plays still waiting, to the server. Returns whether some are left to try again. */
+    suspend fun sendPlays(): Boolean = settings.current.scrobble && scrobbles.send()
+
+    /** A play that counted: to the server now, or kept until it answers. */
+    fun played(songId: String) {
+        if (!settings.current.scrobble) return
+        scrobbles.add(songId, System.currentTimeMillis())
+        scope.launch { if (sendPlays()) ScrobbleWorker.enqueue(app) }
+    }
 
     companion object {
+        private const val PENDING = "pendingScrobbles"
+
         @Volatile private var instance: Graph? = null
 
         fun get(context: Context): Graph =

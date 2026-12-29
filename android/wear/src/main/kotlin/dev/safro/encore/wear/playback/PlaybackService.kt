@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.app.NotificationCompat
-import androidx.core.content.edit
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -92,7 +91,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun listener(player: ExoPlayer) = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            tally.start(mediaItem?.mediaId, player.duration.takeIf { it > 0 } ?: 0, player.isPlaying)?.let(::scrobble)
+            tally.start(mediaItem?.mediaId, player.duration.takeIf { it > 0 } ?: 0, player.isPlaying)?.let(graph::played)
             mediaItem?.mediaId?.let { nowPlayingScrobble(it) }
             publish(player)
             holdNetwork(player)
@@ -100,7 +99,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             tally.playing(isPlaying)
-            if (!isPlaying && player.playbackState == Player.STATE_ENDED) tally.finish()?.let(::scrobble)
+            if (!isPlaying && player.playbackState == Player.STATE_ENDED) tally.finish()?.let(graph::played)
             publish(player)
             holdNetwork(player)
         }
@@ -142,21 +141,6 @@ class PlaybackService : MediaSessionService() {
         graph.scope.launch { runCatching { graph.client.scrobble(id, submission = false) } }
     }
 
-    /** A play that counted: to the server now, or kept until it answers (pendingScrobbles, as on the phone). */
-    private fun scrobble(id: String) {
-        if (!graph.settings.current.scrobble) return
-        val entry = "$id@${System.currentTimeMillis()}"
-        graph.scope.launch {
-            val waiting = (graph.prefs.getStringSet(PENDING, emptySet()) ?: emptySet()) + entry
-            val sent = mutableSetOf<String>()
-            for (e in waiting.sorted()) {
-                val (songId, at) = e.substringBefore('@') to (e.substringAfter('@').toLongOrNull() ?: continue)
-                if (runCatching { graph.client.scrobble(songId, true, at) }.isSuccess) sent += e else break
-            }
-            graph.prefs.edit { putStringSet(PENDING, (waiting - sent).toList().takeLast(500).toSet()) }
-        }
-    }
-
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -167,7 +151,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         session?.run {
-            tally.finish()?.let(::scrobble)
+            tally.finish()?.let(graph::played)
             player.release()
             release()
         }
@@ -178,8 +162,6 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
-        private const val PENDING = "pendingScrobbles"
-
         fun openPlayer(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 1,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_PLAYER)
