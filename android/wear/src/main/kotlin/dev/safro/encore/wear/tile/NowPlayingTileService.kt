@@ -36,8 +36,9 @@ class NowPlayingTileService : TileService() {
         return Futures.immediateFuture(
             TileBuilders.Tile.Builder()
                 .setResourcesVersion(RESOURCES)
-                // redrawn when the song changes (NowPlayingStore asks); the phone's song, also once it's stale
-                .setFreshnessIntervalMillis(if (info?.onPhone == true) NowPlayingStore.PHONE_STALE_MS else 0)
+                // redrawn when the song changes (NowPlayingStore asks); a song shown, also now and then: the phone's
+                // goes stale, and the watch's own player may have been killed without a word
+                .setFreshnessIntervalMillis(if (info != null) NowPlayingStore.PHONE_STALE_MS else 0)
                 .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout))
                 .build(),
         )
