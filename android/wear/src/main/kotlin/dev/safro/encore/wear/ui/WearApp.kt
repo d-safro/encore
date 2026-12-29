@@ -94,7 +94,7 @@ fun WearApp(graph: Graph, player: PlayerConnection, volume: Volume, ambient: Boo
                         val id = e.arguments?.getString("id") ?: ""
                         val pl by load(id) { graph.client.playlist(id) }
                         val p = (pl as? Load.Ok)?.value
-                        SongsRoute(graph, player, p?.name ?: "Playlist", p?.let { "${it.songCount} songs" }, p?.coverArt ?: "", pl.map { it.songs }, "playlist", id) {
+                        SongsRoute(graph, player, p?.name ?: "Playlist", p?.let { "${it.songCount} songs" }, p?.coverArt ?: "", pl.map { it.songs }, "playlist", id, p?.filledAt ?: "") {
                             nav.navigate(Routes.PLAYER)
                         }
                     }
@@ -382,6 +382,7 @@ private fun SongsRoute(
     songs: Load<List<Song>>,
     keepKind: String?,
     keepId: String,
+    filledAt: String = "",
     playing: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -391,7 +392,7 @@ private fun SongsRoute(
     val c = downloads.collections.firstOrNull { it.key == key }
     // kept on the watch: new songs in it, and any still missing, are fetched too
     LaunchedEffect(songs) {
-        if (c != null && songs is Load.Ok && graph.downloads.update(key, title, coverArt ?: "", songs.value)) DownloadWorker.again(graph, key)
+        if (c != null && songs is Load.Ok && graph.downloads.update(key, title, coverArt ?: "", songs.value, filledAt)) DownloadWorker.again(graph, key)
     }
     // offline: an album or playlist on the watch still opens from what was kept
     val shown = if (songs is Load.Failed && c != null) Load.Ok(downloads.songsOf(c).map { it.song }) else songs
@@ -425,7 +426,7 @@ private fun SongsRoute(
                     DownloadWorker.cancel(context, key)
                     graph.downloads.remove(key)
                 } else if (list.isNotEmpty()) {
-                    graph.downloads.add(keepKind, keepId, title, coverArt ?: "", list)
+                    graph.downloads.add(keepKind, keepId, title, coverArt ?: "", list, filledAt)
                     DownloadWorker.enqueue(context, key, graph.settings.current.downloadWifiOnly)
                 }
             }

@@ -37,6 +37,8 @@ data class Playlist(
     val coverArt: String = "",
     val durationSec: Int = 0,
     val songs: List<Song> = emptyList(),
+    /** A playlist that fills itself from its rules: when they last gave other songs, if the server says ("": not one). */
+    val filledAt: String = "",
 )
 
 data class Artist(val id: String, val name: String, val coverArt: String = "")
