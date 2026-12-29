@@ -80,7 +80,9 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         val items = (0 until c.mediaItemCount).map { SongItems.toSong(c.getMediaItemAt(it)) }
         _state.value = PlayerState(
             song = c.currentMediaItem?.let(SongItems::toSong),
-            playing = c.isPlaying,
+            // (isPlaying is false while the song still loads)
+            playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING &&
+                c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE),
             buffering = c.playbackState == Player.STATE_BUFFERING,
             positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.takeIf { it > 0 } ?: ((c.currentMediaItem?.mediaMetadata?.durationMs) ?: 0),
