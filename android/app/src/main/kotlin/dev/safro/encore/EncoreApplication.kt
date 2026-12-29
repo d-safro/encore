@@ -1,6 +1,7 @@
 package dev.safro.encore
 
 import android.util.Log
+import androidx.work.Configuration
 import androidx.work.WorkManager
 import io.flutter.app.FlutterApplication
 
@@ -14,7 +15,11 @@ import io.flutter.app.FlutterApplication
  * Making songs smaller still uses that system while the app runs. Those jobs are called off too when the app
  * starts again: the app offers the rest again (Downloads › Shrink).
  */
-class EncoreApplication : FlutterApplication() {
+class EncoreApplication : FlutterApplication(), Configuration.Provider {
+    /** (Asked for as the manifest switches off WorkManager's start of its own.) */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(ChecksWorker.Factory).build()
+
     override fun onCreate() {
         super.onCreate()
         try {
