@@ -187,6 +187,11 @@ as the server; with plain Navidrome they just don't appear.
   on a web page, and take out the ones they added; it works until you stop it (or 30 days).
 - Private session (Settings, or the devices sheet in the player): for up to 6 hours nothing you play is
   scrobbled, counted in stats, shown as "now playing" (Discord) or learned by autoplay. A lock in the player shows it.
+- Anonymous mode (Settings, the devices sheet, or your picture on Home): nothing you do is saved (searches, the queue,
+  places, settings) or told to anyone (plays, "now playing", your other devices, Jam, and the programs that put what
+  you play in Discord). What you download in it is deleted when you turn it off, or at the next start if Encore was
+  closed meanwhile; your queue and settings from before come back. Hearts, playlist changes, casting and switching
+  accounts wait until it's off. A strip above the player shows it, with "Turn off".
 - Add a whole album to a playlist (album page, long-press or right-click on an album): asks before adding songs
   the playlist already has, and a toast offers Undo.
 - Follow artists (Follow on their page; Library → Artists → Followed artists). Follows are kept by the server's
