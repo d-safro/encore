@@ -20,7 +20,9 @@ as the server; with plain Navidrome they just don't appear.
 - Album, playlist and genre pages; share links (song.link) that open in any music app.
 - Search that forgives: a misspelt word, a missing accent or a word too many still find it, the best matches
   first, on any server and offline. Narrow it down with `artist:` `album:` `title:` `genre:` `year:` (`year:80s`).
-  Playlists and genres are found by name. Recent searches remember the songs, albums and artists you opened.
+  Playlists and genres are found by name. The podcasts you follow are found by name or by
+  who makes them, and their episodes by title; "Find new podcasts" looks for the same words in shows you don't follow.
+  Recent searches remember what you opened.
 - Search by lyrics: type a line you remember, and the songs that have the words are listed with the line
   (Conductor 1.9; offline, in the lyrics kept with your downloads). `lyrics: some words` searches only lyrics.
 - Concerts near you (a row on Home, and Concerts): shows of the artists you play most and follow, near the town
@@ -187,6 +189,11 @@ as the server; with plain Navidrome they just don't appear.
   on a web page, and take out the ones they added; it works until you stop it (or 30 days).
 - Private session (Settings, or the devices sheet in the player): for up to 6 hours nothing you play is
   scrobbled, counted in stats, shown as "now playing" (Discord) or learned by autoplay. A lock in the player shows it.
+- Anonymous mode (Settings, the devices sheet, or your picture on Home): nothing you do is saved (searches, the queue,
+  places, settings) or told to anyone (plays, "now playing", your other devices, Jam, and the programs that put what
+  you play in Discord). What you download in it is deleted when you turn it off, or at the next start if Encore was
+  closed meanwhile; your queue and settings from before come back. Hearts, playlist changes, casting and switching
+  accounts wait until it's off. A strip above the player shows it, with "Turn off".
 - Add a whole album to a playlist (album page, long-press or right-click on an album): asks before adding songs
   the playlist already has, and a toast offers Undo.
 - Follow artists (Follow on their page; Library → Artists → Followed artists). Follows are kept by the server's
