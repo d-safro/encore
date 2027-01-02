@@ -20,7 +20,9 @@ as the server; with plain Navidrome they just don't appear.
 - Album, playlist and genre pages; share links (song.link) that open in any music app.
 - Search that forgives: a misspelt word, a missing accent or a word too many still find it, the best matches
   first, on any server and offline. Narrow it down with `artist:` `album:` `title:` `genre:` `year:` (`year:80s`).
-  Playlists and genres are found by name. Recent searches remember the songs, albums and artists you opened.
+  Playlists and genres are found by name. The podcasts you follow are found by name or by
+  who makes them, and their episodes by title; "Find new podcasts" looks for the same words in shows you don't follow.
+  Recent searches remember what you opened.
 - Search by lyrics: type a line you remember, and the songs that have the words are listed with the line
   (Conductor 1.9; offline, in the lyrics kept with your downloads). `lyrics: some words` searches only lyrics.
 - Concerts near you (a row on Home, and Concerts): shows of the artists you play most and follow, near the town
